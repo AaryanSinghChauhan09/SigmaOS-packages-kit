@@ -3,7 +3,7 @@
 //! # SigmaOS Packages Kit
 //!
 //! An apt/dpkg-style transaction kit for the SigmaOS platform, inspired by
-//! the Omarchy desktop philosophy, Hyprland's compositing elegance, and the
+//! the SigmaOS desktop philosophy, Hyprland's compositing elegance, and the
 //! Catppuccin Mocha colour palette — clean, composable, and correct.
 //!
 //! This crate provides:
