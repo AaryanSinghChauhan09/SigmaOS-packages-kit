@@ -632,9 +632,8 @@ impl PackageCache {
         self.packages
             .remove(name)
             .ok_or_else(|| PkgError::PackageNotFound(name.to_string()))
-            .map(|p| {
+            .inspect(|_| {
                 self.state = CacheState::Dirty;
-                p
             })
     }
 
