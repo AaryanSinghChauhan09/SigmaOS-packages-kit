@@ -15,6 +15,7 @@
 
 #![forbid(unsafe_code)]
 
+use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fmt;
 
@@ -23,7 +24,7 @@ use std::fmt;
 // ──────────────────────────────────────────────────────────────────────────────
 
 /// CPU architecture a package targets.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Architecture {
     Amd64,
     Arm64,
@@ -70,7 +71,7 @@ impl Architecture {
 // ──────────────────────────────────────────────────────────────────────────────
 
 /// Debian-style package section.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Section {
     Admin,
     Devel,
@@ -120,7 +121,7 @@ impl Section {
 // ──────────────────────────────────────────────────────────────────────────────
 
 /// A simplified Debian-style version (epoch:upstream-revision).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Version {
     pub epoch: u32,
     pub upstream: String,
@@ -202,7 +203,7 @@ impl Ord for Version {
 // ──────────────────────────────────────────────────────────────────────────────
 
 /// All errors that can arise within the packages-kit domain.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PkgError {
     InvalidVersion(String),
     InvalidPackageName(String),
@@ -211,6 +212,7 @@ pub enum PkgError {
     TransactionConflict(String),
     CacheCoherencyError(String),
     ValidationError(String),
+    Io(String),
 }
 
 impl fmt::Display for PkgError {
@@ -225,6 +227,7 @@ impl fmt::Display for PkgError {
             PkgError::TransactionConflict(m) => write!(f, "transaction conflict: {m}"),
             PkgError::CacheCoherencyError(m) => write!(f, "cache coherency error: {m}"),
             PkgError::ValidationError(m) => write!(f, "validation error: {m}"),
+            PkgError::Io(m) => write!(f, "io error: {m}"),
         }
     }
 }
@@ -236,7 +239,7 @@ impl std::error::Error for PkgError {}
 // ──────────────────────────────────────────────────────────────────────────────
 
 /// Full package descriptor (mirrors a dpkg `control` stanza).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Package {
     pub name: String,
     pub version: Version,
@@ -385,7 +388,7 @@ impl PackageBuilder {
 // ──────────────────────────────────────────────────────────────────────────────
 
 /// Lifecycle states of a package transaction.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TransactionState {
     Pending,
     Downloading { progress_pct: u8 },
@@ -413,7 +416,7 @@ impl fmt::Display for TransactionState {
 }
 
 /// A single package-install/remove transaction.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Transaction {
     pub id: u64,
     pub package_name: String,
@@ -482,7 +485,7 @@ impl Transaction {
 
 /// A directed dependency graph over package names.
 /// Edges represent "A depends on B".
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Serialize, Deserialize)]
 pub struct DepGraph {
     edges: HashMap<String, Vec<String>>,
 }
@@ -495,6 +498,16 @@ impl DepGraph {
     /// Register that `pkg` depends on each name in `deps`.
     pub fn add_deps(&mut self, pkg: impl Into<String>, deps: Vec<String>) {
         self.edges.insert(pkg.into(), deps);
+    }
+
+    /// Direct dependencies of `pkg` (empty if unknown).
+    pub fn deps_of(&self, pkg: &str) -> &[String] {
+        self.edges.get(pkg).map(Vec::as_slice).unwrap_or(&[])
+    }
+
+    /// All package names present in the graph.
+    pub fn packages(&self) -> impl Iterator<Item = &str> {
+        self.edges.keys().map(String::as_str)
     }
 
     /// Topological install order (dependencies installed before packages that need them).
@@ -581,7 +594,7 @@ impl DepGraph {
 // ──────────────────────────────────────────────────────────────────────────────
 
 /// Cache state for bookkeeping.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CacheState {
     Clean,
     Dirty,
@@ -599,7 +612,7 @@ impl fmt::Display for CacheState {
 }
 
 /// In-memory package cache with coherency tracking.
-#[derive(Debug)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct PackageCache {
     packages: HashMap<String, Package>,
     state: CacheState,
@@ -682,6 +695,23 @@ impl PackageCache {
         let mut names: Vec<&str> = self.packages.keys().map(|s| s.as_str()).collect();
         names.sort_unstable();
         names
+    }
+
+    /// Iterate all cached packages.
+    pub fn packages(&self) -> impl Iterator<Item = &Package> {
+        self.packages.values()
+    }
+
+    /// Persist cache as JSON.
+    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<(), PkgError> {
+        let data = serde_json::to_string_pretty(self).map_err(|e| PkgError::Io(e.to_string()))?;
+        std::fs::write(path, data).map_err(|e| PkgError::Io(e.to_string()))
+    }
+
+    /// Load persisted cache.
+    pub fn load_from(path: impl AsRef<std::path::Path>) -> Result<Self, PkgError> {
+        let data = std::fs::read_to_string(path).map_err(|e| PkgError::Io(e.to_string()))?;
+        serde_json::from_str(&data).map_err(|e| PkgError::Io(e.to_string()))
     }
 }
 
