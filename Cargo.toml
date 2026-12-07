@@ -1,10 +1,10 @@
 [package]
-name = "sigmaos-package-component"
+name = "sigmaos-packages-kit"
 version = "0.1.0"
 edition = "2021"
 authors = ["SigmaOS Team"]
 license = "GPL-3.0-or-later"
-description = "SigmaOS package management component with sophisticated implementation"
+description = "apt/dpkg transaction kit (aptkit-style)"
 
 [dependencies]
 anyhow = "1.0"
