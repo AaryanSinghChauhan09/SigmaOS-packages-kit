@@ -130,7 +130,11 @@ pub struct Version {
 impl Version {
     /// Create a version without epoch or revision.
     pub fn new(upstream: impl Into<String>) -> Self {
-        Version { epoch: 0, upstream: upstream.into(), revision: None }
+        Version {
+            epoch: 0,
+            upstream: upstream.into(),
+            revision: None,
+        }
     }
 
     /// Parse `[epoch:]upstream[-revision]`.
@@ -157,7 +161,11 @@ impl Version {
         if upstream.is_empty() {
             return Err(PkgError::InvalidVersion(format!("empty upstream in '{s}'")));
         }
-        Ok(Version { epoch, upstream: upstream.to_string(), revision })
+        Ok(Version {
+            epoch,
+            upstream: upstream.to_string(),
+            revision,
+        })
     }
 }
 
@@ -246,9 +254,14 @@ impl Package {
     /// Validate package name per Debian policy (lowercase, alphanumeric + `+-.`).
     pub fn validate_name(name: &str) -> Result<(), PkgError> {
         if name.is_empty() {
-            return Err(PkgError::InvalidPackageName("name must not be empty".into()));
+            return Err(PkgError::InvalidPackageName(
+                "name must not be empty".into(),
+            ));
         }
-        if !name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "+-_.".contains(c)) {
+        if !name
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "+-_.".contains(c))
+        {
             return Err(PkgError::InvalidPackageName(format!(
                 "'{name}' contains characters not allowed by Debian policy"
             )));
@@ -437,10 +450,9 @@ impl Transaction {
                     | TransactionState::Failed(_)
                     | TransactionState::RolledBack
             ),
-            TransactionState::Configuring => matches!(
-                next,
-                TransactionState::Done | TransactionState::Failed(_)
-            ),
+            TransactionState::Configuring => {
+                matches!(next, TransactionState::Done | TransactionState::Failed(_))
+            }
             TransactionState::Done | TransactionState::Failed(_) | TransactionState::RolledBack => {
                 false
             }
@@ -497,7 +509,10 @@ impl DepGraph {
             in_degree.entry(node.as_str()).or_insert(0);
             for dep in deps {
                 all_nodes.insert(dep.as_str());
-                dependents.entry(dep.as_str()).or_default().push(node.as_str());
+                dependents
+                    .entry(dep.as_str())
+                    .or_default()
+                    .push(node.as_str());
                 *in_degree.entry(node.as_str()).or_insert(0) += 1;
             }
         }
@@ -808,8 +823,10 @@ mod tests {
         // Act & Assert
         assert_eq!(tx.state, TransactionState::Pending);
 
-        tx.advance(TransactionState::Downloading { progress_pct: 50 }).unwrap();
-        tx.advance(TransactionState::Downloading { progress_pct: 100 }).unwrap();
+        tx.advance(TransactionState::Downloading { progress_pct: 50 })
+            .unwrap();
+        tx.advance(TransactionState::Downloading { progress_pct: 100 })
+            .unwrap();
         tx.advance(TransactionState::Installing).unwrap();
         tx.advance(TransactionState::Configuring).unwrap();
         tx.advance(TransactionState::Done).unwrap();
@@ -824,7 +841,7 @@ mod tests {
         let mut tx = Transaction::new(2, "bad-pkg");
         // Act
         let result = tx.advance(TransactionState::Done); // skip states
-        // Assert
+                                                         // Assert
         assert!(matches!(result, Err(PkgError::TransactionConflict(_))));
     }
 
@@ -832,9 +849,11 @@ mod tests {
     fn transaction_failure_path() {
         // Arrange
         let mut tx = Transaction::new(3, "broken-pkg");
-        tx.advance(TransactionState::Downloading { progress_pct: 10 }).unwrap();
+        tx.advance(TransactionState::Downloading { progress_pct: 10 })
+            .unwrap();
         // Act
-        tx.advance(TransactionState::Failed("checksum mismatch".into())).unwrap();
+        tx.advance(TransactionState::Failed("checksum mismatch".into()))
+            .unwrap();
         // Assert
         assert!(tx.is_terminal());
         assert!(matches!(tx.state, TransactionState::Failed(_)));
