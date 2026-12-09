@@ -189,12 +189,107 @@ impl PartialOrd for Version {
     }
 }
 
+/// deb-version(7) character order: letters compare by byte value,
+/// all other non-digit characters sort AFTER letters (c + 256), and
+/// `~` sorts before everything including end-of-string.
+fn deb_char_order(c: u8) -> i32 {
+    if c.is_ascii_alphabetic() {
+        c as i32
+    } else {
+        c as i32 + 256
+    }
+}
+
+/// Compare two upstream/revision strings per Debian policy (§5.6.12):
+/// `~` sorts first, digit runs compare numerically and sort before
+/// non-digits, non-digit runs compare by deb_char_order.
+fn compare_deb_string(a: &str, b: &str) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    let (mut ai, mut bi) = (0usize, 0usize);
+    let (ab, bb) = (a.as_bytes(), b.as_bytes());
+    loop {
+        match (ai < ab.len(), bi < bb.len()) {
+            (false, false) => return Ordering::Equal,
+            (false, true) => {
+                return if bb[bi] == b'~' {
+                    Ordering::Greater
+                } else {
+                    Ordering::Less
+                };
+            }
+            (true, false) => {
+                return if ab[ai] == b'~' {
+                    Ordering::Less
+                } else {
+                    Ordering::Greater
+                };
+            }
+            (true, true) => {}
+        }
+        let (ac, bc) = (ab[ai], bb[bi]);
+        match (ac.is_ascii_digit(), bc.is_ascii_digit()) {
+            (true, true) => {
+                let (a_start, b_start) = (ai, bi);
+                while ai < ab.len() && ab[ai].is_ascii_digit() {
+                    ai += 1;
+                }
+                while bi < bb.len() && bb[bi].is_ascii_digit() {
+                    bi += 1;
+                }
+                let a_trim = a[a_start..ai].trim_start_matches('0');
+                let b_trim = b[b_start..bi].trim_start_matches('0');
+                match a_trim
+                    .len()
+                    .cmp(&b_trim.len())
+                    .then_with(|| a_trim.cmp(b_trim))
+                {
+                    Ordering::Equal => {}
+                    ord => return ord,
+                }
+            }
+            (true, false) => {
+                return if bc == b'~' {
+                    Ordering::Greater
+                } else {
+                    Ordering::Less
+                };
+            }
+            (false, true) => {
+                return if ac == b'~' {
+                    Ordering::Less
+                } else {
+                    Ordering::Greater
+                };
+            }
+            (false, false) => {
+                let ord = match (ac == b'~', bc == b'~') {
+                    (true, true) => Ordering::Equal,
+                    (true, false) => Ordering::Less,
+                    (false, true) => Ordering::Greater,
+                    (false, false) => deb_char_order(ac).cmp(&deb_char_order(bc)),
+                };
+                if ord != Ordering::Equal {
+                    return ord;
+                }
+                ai += 1;
+                bi += 1;
+            }
+        }
+    }
+}
+
 impl Ord for Version {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        use std::cmp::Ordering;
         self.epoch
             .cmp(&other.epoch)
-            .then_with(|| self.upstream.cmp(&other.upstream))
-            .then_with(|| self.revision.cmp(&other.revision))
+            .then_with(|| compare_deb_string(&self.upstream, &other.upstream))
+            .then_with(|| match (&self.revision, &other.revision) {
+                (None, None) => Ordering::Equal,
+                (None, Some(_)) => Ordering::Less,
+                (Some(_), None) => Ordering::Greater,
+                (Some(a), Some(b)) => compare_deb_string(a, b),
+            })
     }
 }
 
@@ -728,6 +823,24 @@ impl Default for PackageCache {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn version_ordering_matches_deb_version() {
+        // Cases verified against `dpkg --compare-versions`.
+        let cases: &[(&str, &str, std::cmp::Ordering)] = &[
+            ("1.10", "1.9", std::cmp::Ordering::Greater), // numeric, not lexicographic
+            ("1.0~beta", "1.0", std::cmp::Ordering::Less), // ~ sorts first
+            ("1.0+a", "1.0b", std::cmp::Ordering::Greater), // letters < punctuation
+            ("1:1.0", "2.0", std::cmp::Ordering::Greater), // epoch dominates
+            ("1.0-1", "1.0", std::cmp::Ordering::Greater), // revision > none
+            ("1.0-2", "1.0-10", std::cmp::Ordering::Less), // numeric revision
+        ];
+        for (a, b, want) in cases {
+            let va = Version::parse(a).unwrap();
+            let vb = Version::parse(b).unwrap();
+            assert_eq!(va.cmp(&vb), *want, "{a} vs {b}");
+        }
+    }
 
     // ── helpers ───────────────────────────────────────────────────────────────
 
