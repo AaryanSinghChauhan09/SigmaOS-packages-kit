@@ -1,6 +1,6 @@
 ---
 name: sigmaos-packages-kit-maintenance
-description: Maintain SigmaOS-packages-kit (system): apt/dpkg transaction kit (aptkit-style)
+description: "Maintain SigmaOS-packages-kit (system): apt/dpkg transaction kit (aptkit-style)"
 ---
 
 # SigmaOS-packages-kit Maintenance & Parity Skill
