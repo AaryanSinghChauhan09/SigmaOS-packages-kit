@@ -11,7 +11,7 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 - **Implementation:** Rust crate — 2 source file(s), ~1381 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** no `tests/` dir · **CI workflows:** 2
-- **Last commit:** Implement real deb-version(7) ordering for Version::cmp (2026-12-09)
+- **Last commit:** docs: fix AGENTS.md title component name (2026-12-20)
 - **Working tree:** clean
 
 ## Connection status
@@ -43,3 +43,7 @@ Fleet-wide rules (apply to every change in this repo):
 - Never commit secrets/keys/tokens — env vars or a secret manager only.
 - Component docs live in the GitHub Wiki; this file is generated status,
   not prose documentation.
+- SigmaOS ships Arch-derived and Debian-derived (trixie) tracks. For
+  Debian-edition work follow the readiness gates in `STATUS.md`
+  (§4.1/§4.1a): d-i preseed parity, `--dry-run`-first destructive ops,
+  lintian/piuparts gates, signed `InRelease`, snapshot pinning.
