@@ -4,7 +4,7 @@ apt/dpkg transaction kit (aptkit-style)
 
 ## Overview
 
-`SigmaOS-packages-kit` is a SigmaOS component repository. It follows the fleet-wide
+`SigmaOS-packages-kit` — apt/dpkg transaction kit (aptkit-style). It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, AAA-tested code, and SigmaOS identity only.
 
