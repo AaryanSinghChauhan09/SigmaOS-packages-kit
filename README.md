@@ -3,7 +3,7 @@
 - **Description:** apt/dpkg transaction kit (aptkit-style)
 - **Language:** Rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 2 source file(s), ~1381 non-empty LOC
-- **Tests:** none detected
+- **Tests:** inline/unit tests detected
 - **Depends on:** `SigmaOS-common`, `SigmaOS-packages`, `SigmaOS-system`
 
 ## CLI
