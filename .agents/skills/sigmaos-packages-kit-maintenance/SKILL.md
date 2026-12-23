@@ -21,7 +21,7 @@ Use this skill whenever modifying `SigmaOS-packages-kit` code, tests, manifests,
 | **License** | GPL-3.0-or-later |
 | **Tier** | Tier 3 |
 | **Provides** | None declared |
-| **Depends on** | None declared |
+| **Depends on** | "SigmaOS-common", "SigmaOS-packages", "SigmaOS-system" |
 
 ## 2. Current Status
 
